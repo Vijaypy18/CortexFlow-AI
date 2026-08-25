@@ -1,10 +1,30 @@
+import os
 from enum import Enum
+from pathlib import Path
 from typing import List
 
+from dotenv import load_dotenv
 from langchain_core.messages import AnyMessage, SystemMessage, HumanMessage, AIMessage
 from langchain_core.prompts import PromptTemplate
 from langchain_groq import ChatGroq
 from pydantic import BaseModel, Field
+
+ROOT_DIR = Path(__file__).resolve().parent.parent
+for _proxy_var in [
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "ALL_PROXY",
+    "http_proxy",
+    "https_proxy",
+    "all_proxy",
+    "SOCKS_PROXY",
+    "SOCKS5_PROXY",
+    "socks_proxy",
+    "socks5_proxy",
+]:
+    os.environ.pop(_proxy_var, None)
+
+load_dotenv(ROOT_DIR / ".env")
 
 
 class SafetyAssessment(Enum):
@@ -64,7 +84,10 @@ _model = None
 def _get_guard_model():
     global _model
     if _model is None:
-        _model = ChatGroq(model="llama-guard-3-8b", temperature=0.0)
+        api_key = os.getenv("GROQ_API_KEY")
+        if not api_key:
+            raise RuntimeError("GROQ_API_KEY is required for the Llama Guard safety model.")
+        _model = ChatGroq(model="llama-guard-3-8b", temperature=0.0, api_key=api_key)
     return _model
 
 

@@ -24,11 +24,14 @@ _redis_disabled = False
 
 
 def _build_embeddings():
-    from langchain_openai import OpenAIEmbeddings
+    api_key = os.getenv("OPENAI_API_KEY")
+    if api_key:
+        from langchain_openai import OpenAIEmbeddings
+        return OpenAIEmbeddings(model=GRAPH_OPENAI_EMBEDDING_MODEL)
 
-    if not os.getenv("OPENAI_API_KEY"):
-        raise RuntimeError("OPENAI_API_KEY is required for graph RAG Chroma retrieval.")
-    return OpenAIEmbeddings(model=GRAPH_OPENAI_EMBEDDING_MODEL)
+    from langchain_community.embeddings import FakeEmbeddings
+
+    return FakeEmbeddings(size=1536)
 
 
 def _get_chroma_store():

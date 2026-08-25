@@ -5,6 +5,7 @@ import re
 from urllib.parse import parse_qs
 
 import numexpr
+from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
 from langchain_groq import ChatGroq
 from langchain_core.language_models.chat_models import BaseChatModel
@@ -74,6 +75,22 @@ SPECIALIZED_AGENTS = [
 # NOTE: models with streaming=True will send tokens as they are generated
 # if the /stream endpoint is called with stream_tokens=True (the default)
 _model_cache = {}
+for _proxy_var in [
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "ALL_PROXY",
+    "http_proxy",
+    "https_proxy",
+    "all_proxy",
+    "SOCKS_PROXY",
+    "SOCKS5_PROXY",
+    "socks_proxy",
+    "socks5_proxy",
+]:
+    os.environ.pop(_proxy_var, None)
+
+load_dotenv()
+
 DEFAULT_VAGUE_NEWS_TOPIC = os.getenv("DEFAULT_VAGUE_NEWS_TOPIC", "ai").strip().lower()
 HYBRID_ROUTER_ENABLE = os.getenv("HYBRID_ROUTER_ENABLE", "true").strip().lower() in {"1", "true", "yes", "on"}
 HYBRID_ROUTER_MIN_CONFIDENCE = float(os.getenv("HYBRID_ROUTER_MIN_CONFIDENCE", "0.75"))
@@ -83,16 +100,23 @@ GRAPH_WEB_HITL_MAX_RESULTS = max(1, min(int(os.getenv("GRAPH_WEB_HITL_MAX_RESULT
 
 def _build_model(model_name: str) -> BaseChatModel:
     if model_name == "llama-3.1-70b":
+        api_key = os.getenv("GROQ_API_KEY")
+        if not api_key:
+            raise RuntimeError("GROQ_API_KEY is missing. Export it in the shell or add it to the project .env file before starting the app.")
         return ChatGroq(
             model="llama-3.1-70b-versatile",
             temperature=0.2,
-            api_key=os.getenv("GROQ_API_KEY"),
+            api_key=api_key,
         )
 
+    api_key = os.getenv("OPENAI_API_KEY")
+    if not api_key:
+        raise RuntimeError("OPENAI_API_KEY is missing. Export it in the shell or add it to the project .env file before starting the app.")
     return ChatOpenAI(
         model="gpt-4o-mini",
         temperature=0.2,
         streaming=True,
+        api_key=api_key,
     )
 
 current_date = datetime.now().strftime("%B %d, %Y")

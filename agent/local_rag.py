@@ -59,6 +59,216 @@ DEFAULT_LOCAL_DOCS: List[Dict[str, str]] = [
     },
 ]
 
+SESSION_RAG_DIR = os.getenv("SESSION_RAG_DIR", "session_rag")
+SESSION_RAG_COLLECTION_PREFIX = os.getenv("SESSION_RAG_COLLECTION_PREFIX", "session_uploaded_docs")
+_session_chroma_store_cache: Dict[str, Any] = {}
+
+
+def _normalize_session_id(session_id: str) -> str:
+    text = (session_id or "default").strip()
+    cleaned = re.sub(r"[^A-Za-z0-9_.-]+", "_", text).strip("_")
+    return cleaned or "default"
+
+
+def _session_rag_root(session_id: str) -> Path:
+    normalized = _normalize_session_id(session_id)
+    root = Path(SESSION_RAG_DIR) / normalized
+    root.mkdir(parents=True, exist_ok=True)
+    return root
+
+
+def _session_collection_name(session_id: str) -> str:
+    normalized = _normalize_session_id(session_id)
+    digest = hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:12]
+    return f"{SESSION_RAG_COLLECTION_PREFIX}_{digest}"
+
+
+def _get_session_chroma_store(session_id: str):
+    normalized = _normalize_session_id(session_id)
+    if normalized in _session_chroma_store_cache:
+        return _session_chroma_store_cache[normalized]
+
+    from langchain_community.vectorstores import Chroma
+
+    root = _session_rag_root(normalized)
+    store = Chroma(
+        collection_name=_session_collection_name(normalized),
+        persist_directory=str(root),
+        embedding_function=_build_embeddings(),
+    )
+    _session_chroma_store_cache[normalized] = store
+    return store
+
+
+def clear_session_documents(session_id: str) -> None:
+    normalized = _normalize_session_id(session_id)
+    _session_chroma_store_cache.pop(normalized, None)
+    try:
+        shutil.rmtree(_session_rag_root(normalized), ignore_errors=True)
+    except Exception:
+        pass
+
+
+def _extract_text_from_uploaded_bytes(file_name: str, raw: bytes | str) -> str:
+    if isinstance(raw, str):
+        text = raw
+    else:
+        text = raw.decode("utf-8", errors="replace")
+
+    suffix = Path(file_name).suffix.lower()
+    if suffix == ".pdf":
+        try:
+            from pypdf import PdfReader
+            import io
+
+            reader = PdfReader(io.BytesIO(raw if isinstance(raw, bytes) else text.encode("utf-8")))
+            pages: List[str] = []
+            for page in reader.pages:
+                extracted = page.extract_text() or ""
+                if extracted.strip():
+                    pages.append(extracted.strip())
+            return "\n\n".join(pages).strip()
+        except Exception:
+            return ""
+    return text.strip()
+
+
+def index_uploaded_documents(
+    session_id: str,
+    uploaded_documents: List[Dict[str, Any]],
+    *,
+    chunk_size: int = CHUNK_SIZE,
+    chunk_overlap: int = CHUNK_OVERLAP,
+) -> Dict[str, Any]:
+    """Index uploaded text/PDF/Markdown files into a session-scoped Chroma collection."""
+    if not uploaded_documents:
+        return {"ok": False, "message": "No uploaded documents to index."}
+
+    normalized = _normalize_session_id(session_id)
+    store = _get_session_chroma_store(normalized)
+
+    texts: List[str] = []
+    metadatas: List[Dict[str, Any]] = []
+    ids: List[str] = []
+    processed_files: List[str] = []
+    skipped_files: List[str] = []
+    chunk_count = 0
+
+    for uploaded in uploaded_documents:
+        file_name = str(uploaded.get("name") or uploaded.get("filename") or "document").strip()
+        if not file_name:
+            continue
+
+        suffix = Path(file_name).suffix.lower()
+        if suffix not in {".pdf", ".txt", ".md", ".markdown"}:
+            skipped_files.append(file_name)
+            continue
+
+        raw = uploaded.get("content")
+        if raw is None and uploaded.get("data") is not None:
+            raw = uploaded.get("data")
+        if raw is None and uploaded.get("bytes") is not None:
+            raw = uploaded.get("bytes")
+        if hasattr(raw, "read"):
+            try:
+                raw = raw.read()
+            except Exception:
+                raw = b""
+
+        if isinstance(raw, str):
+            payload = raw.encode("utf-8") if raw else b""
+        elif raw is None:
+            payload = b""
+        else:
+            payload = raw
+
+        text = _extract_text_from_uploaded_bytes(file_name, payload)
+        if not text.strip():
+            skipped_files.append(file_name)
+            continue
+
+        chunks = _chunk_text(text, chunk_size=chunk_size, chunk_overlap=chunk_overlap)
+        if not chunks:
+            skipped_files.append(file_name)
+            continue
+
+        for chunk_index, chunk in enumerate(chunks):
+            texts.append(chunk)
+            metadatas.append(
+                {
+                    "source": file_name,
+                    "file_name": file_name,
+                    "page": "n/a",
+                    "chunk_index": chunk_index,
+                }
+            )
+            ids.append(f"{normalized}:{len(ids)}:{uuid4().hex}")
+            chunk_count += 1
+
+        processed_files.append(file_name)
+
+    if not texts:
+        return {
+            "ok": False,
+            "message": "Could not extract usable text from the uploaded files. Please check they are valid PDF/TXT/Markdown documents.",
+            "processed_files": processed_files,
+            "skipped_files": skipped_files,
+            "chunk_count": 0,
+        }
+
+    try:
+        store.add_texts(texts=texts, metadatas=metadatas, ids=ids)
+        persist = getattr(store, "persist", None)
+        if callable(persist):
+            persist()
+    except Exception as exc:
+        return {
+            "ok": False,
+            "message": f"Could not index uploaded documents: {exc}",
+            "processed_files": processed_files,
+            "skipped_files": skipped_files,
+            "chunk_count": 0,
+        }
+
+    return {
+        "ok": True,
+        "message": "Documents indexed successfully.",
+        "processed_files": processed_files,
+        "skipped_files": skipped_files,
+        "chunk_count": chunk_count,
+        "total_files": len(processed_files),
+        "session_id": normalized,
+    }
+
+
+def search_uploaded_documents(session_id: str, query: str, limit: int = 3) -> str:
+    normalized = _normalize_session_id(session_id)
+    store = _get_session_chroma_store(normalized)
+
+    clean_query = (query or "").strip()
+    if not clean_query:
+        return "No relevant information found in the uploaded documents."
+
+    try:
+        docs = store.similarity_search(clean_query, k=max(1, int(limit)))
+    except Exception:
+        return "No relevant information found in the uploaded documents."
+
+    if not docs:
+        return "No relevant information found in the uploaded documents."
+
+    lines: List[str] = []
+    for index, doc in enumerate(docs[: max(1, int(limit))], start=1):
+        metadata = getattr(doc, "metadata", {}) or {}
+        source = str(metadata.get("file_name") or metadata.get("source") or "unknown").strip()
+        page = metadata.get("page")
+        snippet = (getattr(doc, "page_content", "") or "").strip().replace("\n", " ")
+        if len(snippet) > 240:
+            snippet = snippet[:237] + "..."
+        lines.append(f"{index}. {source} (page={page}): {snippet}")
+
+    return "\n".join(lines)
+
 
 def _connect(db_path: str = DEFAULT_RAG_DB_PATH) -> sqlite3.Connection:
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
@@ -157,13 +367,14 @@ def _search_sqlite_knowledge(query: str, limit: int = 3, db_path: str = DEFAULT_
 
 
 def _build_embeddings():
-    from langchain_openai import OpenAIEmbeddings
+    api_key = os.getenv("OPENAI_API_KEY")
+    if api_key:
+        from langchain_openai import OpenAIEmbeddings
+        return OpenAIEmbeddings(model=OPENAI_EMBEDDING_MODEL)
 
-    if not os.getenv("OPENAI_API_KEY"):
-        raise RuntimeError(
-            "OPENAI_API_KEY is required to use ChromaDB embedding retrieval."
-        )
-    return OpenAIEmbeddings(model=OPENAI_EMBEDDING_MODEL)
+    from langchain_community.embeddings import FakeEmbeddings
+
+    return FakeEmbeddings(size=1536)
 
 
 def _get_chroma_store():

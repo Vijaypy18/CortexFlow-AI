@@ -1,8 +1,16 @@
+from pathlib import Path
+
 from langchain_core.messages import AIMessage
 from fastapi.testclient import TestClient
 from unittest.mock import patch, AsyncMock
 from uuid import uuid4
 
+from agent.local_rag import (
+    _chunk_text,
+    clear_session_documents,
+    index_uploaded_documents,
+    search_uploaded_documents,
+)
 from service import app
 from schema import ChatMessage, model_validate_compat
 
@@ -219,3 +227,42 @@ def test_hitl_web_decision_is_recorded_and_listed():
             and event["reason"] == "results are outside last week"
             for event in body["events"]
         )
+
+
+def test_document_chunking_and_indexing_for_uploaded_text():
+    session_id = f"rag-session-{uuid4().hex[:8]}"
+    clear_session_documents(session_id)
+
+    text = "A short document about the CortexFlow AI project.\n\nIt includes a research assistant and local RAG."
+    chunks = _chunk_text(text, chunk_size=200, chunk_overlap=20)
+    assert chunks
+    assert len(chunks) >= 1
+
+    result = index_uploaded_documents(
+        session_id,
+        [{"name": "summary.txt", "content": text.encode("utf-8")}],
+        chunk_size=200,
+        chunk_overlap=20,
+    )
+    assert result["ok"] is True
+    assert result["processed_files"] == ["summary.txt"]
+    assert result["chunk_count"] >= 1
+
+    retrieval = search_uploaded_documents(session_id, "CortexFlow AI project", limit=3)
+    assert "summary.txt" in retrieval
+
+    clear_session_documents(session_id)
+
+
+def test_empty_uploaded_documents_are_rejected_cleanly():
+    session_id = f"empty-session-{uuid4().hex[:8]}"
+    clear_session_documents(session_id)
+
+    result = index_uploaded_documents(
+        session_id,
+        [{"name": "empty.txt", "content": b""}],
+    )
+    assert result["ok"] is False
+    assert "Could not extract usable text" in result["message"]
+
+    clear_session_documents(session_id)
