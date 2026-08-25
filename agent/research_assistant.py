@@ -83,9 +83,17 @@ GRAPH_WEB_HITL_MAX_RESULTS = max(1, min(int(os.getenv("GRAPH_WEB_HITL_MAX_RESULT
 
 def _build_model(model_name: str) -> BaseChatModel:
     if model_name == "llama-3.1-70b":
-        return ChatGroq(model="llama-3.1-70b-versatile", temperature=0.2)
-    return ChatOpenAI(model="gpt-4o-mini", temperature=0.2, streaming=True)
+        return ChatGroq(
+            model="llama-3.1-70b-versatile",
+            temperature=0.2,
+            api_key=os.getenv("GROQ_API_KEY"),
+        )
 
+    return ChatOpenAI(
+        model="gpt-4o-mini",
+        temperature=0.2,
+        streaming=True,
+    )
 
 current_date = datetime.now().strftime("%B %d, %Y")
 base_instructions = f"""
