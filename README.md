@@ -1,125 +1,118 @@
 # CortexFlow AI / AI Career Intelligence Platform
 
-CortexFlow AI is a working AI research assistant and career intelligence platform built with Python, Streamlit, FastAPI, LangChain, and LangGraph. It combines research-agent orchestration, local document upload and retrieval, and a practical career dashboard for resume analysis, skill-gap tracking, and job-fit assessment.
+CortexFlow AI is a production-style career intelligence and research platform built with Python, Streamlit, FastAPI, LangChain, and LangGraph. It combines a LangGraph-powered assistant, local document-based RAG, resume evaluation, job matching, market signals, and a polished dashboard for career planning.
 
-## Overview
+## What this project does
 
-This project is designed to:
+This application is designed to help users:
 
-- let users chat with a LangGraph-powered research agent
-- upload PDFs, TXT, and Markdown files for local document-based RAG
-- analyze a resume against a target job description
-- surface matched skills, missing skills, and skill evidence
-- generate interview questions and build-plan recommendations
-- keep the original agent architecture while adding a usable dashboard experience
+- chat with an AI research assistant
+- upload PDF, TXT, and Markdown documents for local document grounding
+- search within uploaded documents using session-scoped RAG
+- analyze their resume against a target role
+- identify matched, missing, and weak skills
+- generate career roadmaps and project recommendations
+- prepare for interviews using role-specific questions and evidence-based feedback
+- keep the original LangGraph architecture while extending the app into a practical career intelligence product
 
-This is not a demo-only app. It is the current project structure, kept working in the same application and extended without rebuilding it from scratch.
-
-## Current app state
-
-The repo currently includes:
-
-- Streamlit UI with chat, sidebar flows, document upload, and dashboard views
-- FastAPI service layer for agent invocation and persistence
-- LangGraph orchestration for research and routing
-- Local session-scoped document RAG for uploaded files
-- Job and resume analysis workflows
-- Optional user authentication flow
-- Monitoring configuration for Prometheus/Grafana
+This is a working project, not a mocked demo app. The repository keeps the original agent runtime and adds resume/job intelligence features on top of the existing architecture.
 
 ## Tech stack
 
-### Core app stack
+### Core app and orchestration
 - Python 3.12
 - Streamlit
 - FastAPI
 - LangChain
 - LangGraph
-- OpenAI SDK / LangChain OpenAI
-- Groq via LangChain Groq
+- OpenAI integration
+- Groq integration
 
-### Retrieval and document processing
-- ChromaDB
-- SQLite
+### Retrieval and knowledge tooling
+- Chroma
 - pypdf
 - python-dotenv
+- Local session-based document indexing
 
-### Infrastructure and deployment
+### Data, validation, and testing
+- Pydantic
+- pytest
+- SQLite-backed persistence patterns
+
+### Deployment and infra
 - Docker
 - Docker Compose
 - Kubernetes manifests in `k8s/`
 - Prometheus
 - Grafana
 
-### Data and validation
-- Pydantic
-- pytest
+## Repository structure
 
-## Project structure
+- `streamlit_app.py` — main Streamlit app and career intelligence UI
+- `run_service.py` — service entry point
+- `run_client.py` — client entry point
+- `service/service.py` — FastAPI backend and app service logic
+- `service/test_service.py` — service validation tests
+- `service/test_career_intelligence.py` — career intelligence helper tests
+- `client/` — API client used by the UI
+- `agent/` — LangGraph agent, RAG, guard, tools, and orchestration code
+- `schema/` — shared schema models and message types
+- `monitoring/` — Prometheus configuration
+- `k8s/` — deployment manifests
+- `docker/` — Dockerfiles
+- `scripts/ingestion/` — ingestion utilities
+- `docs/architecture/` — architecture notes and diagrams
 
-- `streamlit_app.py` - main Streamlit interface and app dashboard
-- `run_service.py` - backend service entry point
-- `service/service.py` - FastAPI backend service
-- `client/` - wrapper client used by the UI
-- `agent/research_assistant.py` - LangGraph agent orchestration
-- `agent/local_rag.py` - local document indexing and retrieval
-- `agent/graph_rag.py` - graph-aware retrieval logic
-- `agent/knowledge_graph.py` - knowledge graph reasoning components
-- `agent/tools.py` - research and helper tools
-- `agent/llama_guard.py` - guard model logic
-- `schema/` - shared schemas and validations
-- `monitoring/` - Prometheus config
-- `k8s/` - deployment manifests
-- `scripts/ingestion/` - document ingestion scripts
-- `docs/architecture/` - architecture docs and flow diagrams
+## Key features
 
-## Features in the app
+### 1. Research assistant
+The app retains the LangGraph-based assistant flow and allows interactive prompt-based querying with the same underlying agent design.
 
-### Research assistant chat
-The application exposes a chat experience that keeps the original LangGraph agent architecture intact. Users can ask general questions, retrieval questions, and follow the existing assistant flow.
+### 2. Document upload and RAG
+Users can upload local documents in the sidebar. Files are stored by session and processed for retrieval-augmented answers.
 
-### Document upload and document-based RAG
-Users can upload PDF, TXT, and Markdown files from the sidebar. Files are indexed per session and used for document-grounded retrieval.
+Supported file types:
+- PDF
+- TXT
+- MD
+- Markdown
 
-Examples:
+### 3. Resume intelligence
+The app parses basic resume sections such as:
+- name
+- summary
+- education
+- skills
+- projects
+- certifications
+- achievements
+- experience signals
 
-- summarize this document
-- what does the uploaded PDF say about X?
-- compare these documents
-- find the section about Y
-
-If the uploaded documents do not contain evidence, the app tells the user and continues in normal agent mode.
-
-### Resume intelligence
-The app supports:
-
-- resume upload
-- skill extraction
-- project and experience detection
-- education and qualification parsing
-
-### Job match and skill gap analysis
-The app can evaluate a target job description against a resume and estimate:
-
-- role fit score
+### 4. Job matching
+The app compares uploaded resume content with a job description and reports:
+- match score
 - matched skills
 - missing skills
 - weak skills
-- build-plan suggestions
+- summary of fit
 
-### Interview and build planning
-The app includes:
+### 5. Career roadmap and project planning
+The dashboard surfaces actionable planning output such as:
+- skill gap plans
+- interview questions
+- project suggestions
+- career roadmap items
+- evidence-based recommendation themes
 
-- interview questions by difficulty
-- skill-gap guided study recommendations
-- practical next-step project suggestions
+### 6. Production-ready shell
+The UI has been polished into a dark, premium dashboard while preserving the existing app logic and architecture instead of replacing it with a separate demo product.
 
-## How to run
+## Local setup
 
-### 1. Clone the repo
+### 1. Clone the repository
 
 ```bash
-git clone <your-repo-url>
+git clone https://github.com/Vijaypy18/CortexFlow-AI.git
 cd CortexFlow-AI-1
 ```
 
@@ -136,9 +129,8 @@ source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 4. Add environment variables
-
-Create a `.env` file in the project root with values such as:
+### 4. Set environment variables
+Create a `.env` file in the project root:
 
 ```env
 OPENAI_API_KEY=your_openai_key_here
@@ -148,15 +140,20 @@ AGENT_URL=http://localhost:8000
 API_BASE_URL=http://localhost:8000
 ```
 
-The app explicitly checks for these keys at runtime before creating model clients. Do not hardcode secrets into source files.
+Notes:
+- do not hardcode secrets into source files
+- the app loads the environment and checks for model keys before initializing clients
+- if the required key is missing, the app will warn the user instead of crashing silently
 
-### 5. Start the backend service
+## Run the app
+
+### Start the backend service
 
 ```bash
 python run_service.py
 ```
 
-### 6. Start the Streamlit app
+### Start the Streamlit app
 
 ```bash
 streamlit run streamlit_app.py
@@ -168,26 +165,22 @@ Then open:
 http://localhost:8501
 ```
 
-## Running tests
-
-Use the repo test suite:
+## Run tests
 
 ```bash
 pytest -q
 ```
 
-Verified project status at the time of writing:
+This project is expected to run in the repo virtual environment and has been validated with the project test suite.
 
-- 14 tests passed
+## Docker and deployment
 
-## Docker and deployment notes
+The repository includes deployment-oriented files for:
 
-The repository contains support files for:
-
-- Dockerized app and service builds
-- Docker Compose orchestration
-- Kubernetes deployment manifests
-- monitoring via Prometheus and Grafana
+- Dockerized app/service builds
+- Compose setup
+- Kubernetes manifests
+- Prometheus and Grafana monitoring
 
 Relevant files:
 
@@ -197,16 +190,12 @@ Relevant files:
 - `monitoring/prometheus.yml`
 - `k8s/`
 
-## Notes on the architecture
+## Architecture notes
 
-The project preserves the original LangGraph architecture and extends it rather than replacing it. The main UI has been adapted to include document upload, career intelligence, and resume/job analysis while keeping the underlying agent flow intact.
+The project preserves the original LangGraph architecture and extends it rather than replacing it. The Streamlit UI acts as the front-end experience, while the agent runtime, local RAG, and service layers remain central to the product.
 
-This means:
-
-- the agent model and routing remain central
-- document retrieval stays integrated with the same app workflow
-- the frontend remains a single streamlined application rather than a separate demo app
+This is intentional: the app remains a single real product with a working AI workflow rather than a disconnected demo shell.
 
 ## License
 
-See the repository license file included in the project root.
+See the repository license file in the root directory.
