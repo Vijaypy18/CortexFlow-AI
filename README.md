@@ -1,20 +1,13 @@
-# Agent Orchestration: LangGraph Multi-Agent Supervisor (FastAPI + Streamlit + RAG)
+# CortexFlow AI
 
-Production-ready **LangGraph multi-agent orchestration** project with a **supervisor routing agent**, FastAPI backend, Streamlit frontend, PostgreSQL persistence, local RAG (ChromaDB), knowledge graph retrieval, and MCP tool integration.
+An AI-powered research assistant built with LangChain, LangGraph, FastAPI, and Streamlit.
 
-If you are searching for a **LangGraph multi-agent orchestration example**, **supervisor agent architecture**, or a **production multi-agent AI template**, this repository is built for that exact use case.
+## Features
 
-[![CI](https://github.com/Theepankumargandhi/Multi-Agent-Orchestration/actions/workflows/ci.yml/badge.svg)](https://github.com/Theepankumargandhi/Multi-Agent-Orchestration/actions/workflows/ci.yml)
-[![CD](https://github.com/Theepankumargandhi/Multi-Agent-Orchestration/actions/workflows/cd-release.yml/badge.svg)](https://github.com/Theepankumargandhi/Multi-Agent-Orchestration/actions/workflows/cd-release.yml)
-
-Keywords: `langgraph`, `multi-agent orchestration`, `supervisor agent`, `agent routing`, `fastapi`, `streamlit`, `rag`, `knowledge graph`, `mcp`, `genai`.
-
-## What You Can Build With This Repo
-
-- Multi-agent assistants with a supervisor/router pattern
-- Agentic RAG systems with hybrid retrieval (vector + BM25 + reranking)
-- Real-time chat services using FastAPI + Streamlit + SSE streaming
-- Tool-using agents via MCP (`web_search`, `calculator`)
+- AI-powered research assistance
+- LangGraph-based workflow
+- Persistent conversation threads
+- Streamlit UI
 
 ## Highlights
 
