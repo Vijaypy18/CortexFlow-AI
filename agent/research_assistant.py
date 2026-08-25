@@ -2,6 +2,7 @@ from datetime import datetime, timedelta, timezone
 import base64
 import os
 import re
+from pathlib import Path
 from urllib.parse import parse_qs
 
 import numexpr
@@ -72,6 +73,9 @@ SPECIALIZED_AGENTS = [
     "evaluation_agent",
 ]
 
+ROOT_DIR = Path(__file__).resolve().parent.parent
+ENV_FILE = ROOT_DIR / ".env"
+
 # NOTE: models with streaming=True will send tokens as they are generated
 # if the /stream endpoint is called with stream_tokens=True (the default)
 _model_cache = {}
@@ -89,29 +93,35 @@ for _proxy_var in [
 ]:
     os.environ.pop(_proxy_var, None)
 
-load_dotenv()
+load_dotenv(ENV_FILE, override=True)
 
 DEFAULT_VAGUE_NEWS_TOPIC = os.getenv("DEFAULT_VAGUE_NEWS_TOPIC", "ai").strip().lower()
 HYBRID_ROUTER_ENABLE = os.getenv("HYBRID_ROUTER_ENABLE", "true").strip().lower() in {"1", "true", "yes", "on"}
 HYBRID_ROUTER_MIN_CONFIDENCE = float(os.getenv("HYBRID_ROUTER_MIN_CONFIDENCE", "0.75"))
 GRAPH_WEB_HITL_ENABLED = os.getenv("GRAPH_WEB_HITL_ENABLED", os.getenv("WEB_HITL_ENABLED", "true")).strip().lower() in {"1", "true", "yes", "on"}
 GRAPH_WEB_HITL_MAX_RESULTS = max(1, min(int(os.getenv("GRAPH_WEB_HITL_MAX_RESULTS", os.getenv("WEB_HITL_MAX_RESULTS", "5"))), 10))
+GROQ_MODEL_NAME = os.getenv("GROQ_MODEL_NAME", "llama-3.1-8b-instant").strip() or "llama-3.1-8b-instant"
+
+
+def _require_env_var(name: str) -> str:
+    value = os.getenv(name)
+    if not value:
+        raise RuntimeError(
+            f"{name} is not configured. Add it to the project .env file or deployment environment."
+        )
+    return value
 
 
 def _build_model(model_name: str) -> BaseChatModel:
     if model_name == "llama-3.1-70b":
-        api_key = os.getenv("GROQ_API_KEY")
-        if not api_key:
-            raise RuntimeError("GROQ_API_KEY is missing. Export it in the shell or add it to the project .env file before starting the app.")
+        api_key = _require_env_var("GROQ_API_KEY")
         return ChatGroq(
-            model="llama-3.1-70b-versatile",
+            model=GROQ_MODEL_NAME,
             temperature=0.2,
             api_key=api_key,
         )
 
-    api_key = os.getenv("OPENAI_API_KEY")
-    if not api_key:
-        raise RuntimeError("OPENAI_API_KEY is missing. Export it in the shell or add it to the project .env file before starting the app.")
+    api_key = _require_env_var("OPENAI_API_KEY")
     return ChatOpenAI(
         model="gpt-4o-mini",
         temperature=0.2,
@@ -134,11 +144,21 @@ Rules:
 
 
 def _get_model(config: RunnableConfig) -> BaseChatModel:
-    model_name = config["configurable"].get("model", "gpt-4o-mini")
-    # Fallback if requested provider key is missing in env.
-    if model_name == "gpt-4o-mini" and not os.getenv("OPENAI_API_KEY") and os.getenv("GROQ_API_KEY"):
+    requested_model = config["configurable"].get("model")
+    has_groq = bool(os.getenv("GROQ_API_KEY"))
+    has_openai = bool(os.getenv("OPENAI_API_KEY"))
+
+    if requested_model in (None, "gpt-4o-mini") and has_groq:
         model_name = "llama-3.1-70b"
-    if model_name == "llama-3.1-70b" and not os.getenv("GROQ_API_KEY") and os.getenv("OPENAI_API_KEY"):
+    elif requested_model == "llama-3.1-70b" and not has_groq and has_openai:
+        model_name = "gpt-4o-mini"
+    else:
+        model_name = requested_model or "gpt-4o-mini"
+
+    # Fallback if requested provider key is missing in env.
+    if model_name == "gpt-4o-mini" and not has_openai and has_groq:
+        model_name = "llama-3.1-70b"
+    if model_name == "llama-3.1-70b" and not has_groq and has_openai:
         model_name = "gpt-4o-mini"
 
     if model_name not in _model_cache:

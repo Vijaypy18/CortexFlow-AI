@@ -19,7 +19,8 @@ from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
-load_dotenv(ROOT_DIR / ".env")
+ENV_FILE = ROOT_DIR / ".env"
+load_dotenv(ENV_FILE, override=True)
 from langchain_core.callbacks import AsyncCallbackHandler
 from langchain_core.runnables import RunnableConfig
 from langgraph.checkpoint.aiosqlite import AsyncSqliteSaver

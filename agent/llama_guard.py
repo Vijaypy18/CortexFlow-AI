@@ -10,6 +10,7 @@ from langchain_groq import ChatGroq
 from pydantic import BaseModel, Field
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
+ENV_FILE = ROOT_DIR / ".env"
 for _proxy_var in [
     "HTTP_PROXY",
     "HTTPS_PROXY",
@@ -24,7 +25,7 @@ for _proxy_var in [
 ]:
     os.environ.pop(_proxy_var, None)
 
-load_dotenv(ROOT_DIR / ".env")
+load_dotenv(ENV_FILE, override=True)
 
 
 class SafetyAssessment(Enum):
@@ -86,7 +87,9 @@ def _get_guard_model():
     if _model is None:
         api_key = os.getenv("GROQ_API_KEY")
         if not api_key:
-            raise RuntimeError("GROQ_API_KEY is required for the Llama Guard safety model.")
+            raise RuntimeError(
+                "GROQ_API_KEY is not configured. Add it to the project .env file or deployment environment."
+            )
         _model = ChatGroq(model="llama-guard-3-8b", temperature=0.0, api_key=api_key)
     return _model
 

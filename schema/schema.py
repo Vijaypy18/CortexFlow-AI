@@ -31,7 +31,7 @@ class UserInput(BaseModel):
     )
     model: str = Field(
         description="LLM Model to use for the agent.",
-        default="gpt-4o-mini",
+        default="llama-3.1-70b",
         examples=["gpt-4o-mini", "llama-3.1-70b"],
     )
     thread_id: str | None = Field(

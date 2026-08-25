@@ -9,15 +9,11 @@ import streamlit as st
 from dotenv import load_dotenv
 from streamlit.runtime.scriptrunner import get_script_run_ctx
 
-from client import AgentClient
-from agent.local_rag import clear_session_documents, index_uploaded_documents, search_uploaded_documents
-from agent.tools import perform_web_search
-from schema import ChatMessage
-
 APP_TITLE = "CortexFlow AI / AI Career Intelligence Platform"
 APP_ICON = "🧠"
 APP_TAGLINE = "Career intelligence, document research, and skill acceleration in one workspace"
 ROOT_DIR = Path(__file__).resolve().parent
+ENV_FILE = ROOT_DIR / ".env"
 
 for _proxy_var in [
     "HTTP_PROXY",
@@ -33,7 +29,13 @@ for _proxy_var in [
 ]:
     os.environ.pop(_proxy_var, None)
 
-load_dotenv(ROOT_DIR / ".env")
+load_dotenv(ENV_FILE, override=True)
+
+from client import AgentClient
+from agent.local_rag import clear_session_documents, index_uploaded_documents, search_uploaded_documents
+from agent.tools import perform_web_search
+from schema import ChatMessage
+
 USER_AUTH_ENABLED = os.getenv("ENABLE_USER_AUTH", "true").strip().lower() not in {"0", "false", "no", "off"}
 
 TECH_SKILLS = [
@@ -55,10 +57,10 @@ def get_agent_client() -> AgentClient:
 
 def get_available_models() -> dict[str, str]:
     models: dict[str, str] = {}
-    if os.getenv("OPENAI_API_KEY"):
-        models["OpenAI GPT-4o-mini (streaming)"] = "gpt-4o-mini"
     if os.getenv("GROQ_API_KEY"):
         models["llama-3.1-70b on Groq"] = "llama-3.1-70b"
+    if os.getenv("OPENAI_API_KEY"):
+        models["OpenAI GPT-4o-mini (streaming)"] = "gpt-4o-mini"
     return models
 
 
